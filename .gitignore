@@ -1,0 +1,5 @@
+# Fichiers generes et reglages de l IDE
+target/
+.idea/
+*.iml
+HELP.md

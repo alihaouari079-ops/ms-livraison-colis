@@ -1,0 +1,118 @@
+### 1. Sans token -> 401
+GET http://localhost:8888/colis-service/api/colis
+
+### 2. Sign up : creer un compte USER -> 201 (deuxieme fois -> 409)
+POST http://localhost:8888/security-service/auth/signup
+Content-Type: application/json
+
+{
+  "username": "yasmine",
+  "email": "yasmine@example.com",
+  "password": "yasmine1234"
+}
+
+### 3. Mauvais mot de passe -> 401
+POST http://localhost:8888/security-service/auth/login
+Content-Type: application/json
+
+{ "username": "yasmine", "password": "mauvais" }
+
+### 4. Login USER -> 200 + JWT
+POST http://localhost:8888/security-service/auth/login
+Content-Type: application/json
+
+{ "username": "yasmine", "password": "yasmine1234" }
+
+> {% client.global.set("tokenUser", response.body["access-token"]); %}
+
+### 5. Login ADMIN -> 200 + JWT
+POST http://localhost:8888/security-service/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin1234" }
+
+> {% client.global.set("tokenAdmin", response.body["access-token"]); %}
+
+### 6. Profil de l'utilisateur connecte -> 200
+GET http://localhost:8888/security-service/auth/profile
+Authorization: Bearer {{tokenUser}}
+
+### 7. USER ajoute un colis -> 201 + email
+POST http://localhost:8888/colis-service/api/colis
+Authorization: Bearer {{tokenUser}}
+Content-Type: application/json
+
+{
+  "description": "Telephone",
+  "poids": 0.5,
+  "adresse": "Rue de la plage",
+  "zone": "Monastir",
+  "expediteurId": 1,
+  "livreurId": 1
+}
+
+> {%
+    client.global.set("colisId", response.body.id);
+    client.global.set("codeSuivi", response.body.codeSuivi);
+%}
+
+### 8. Karim ne couvre pas Tunis -> 409
+POST http://localhost:8888/colis-service/api/colis
+Authorization: Bearer {{tokenUser}}
+Content-Type: application/json
+
+{
+  "description": "Ordinateur",
+  "poids": 2.5,
+  "adresse": "Avenue Bourguiba",
+  "zone": "Tunis",
+  "expediteurId": 1,
+  "livreurId": 1
+}
+
+### 9. Livreur inexistant -> 404
+POST http://localhost:8888/colis-service/api/colis
+Authorization: Bearer {{tokenUser}}
+Content-Type: application/json
+
+{
+  "description": "Livre",
+  "poids": 1,
+  "adresse": "Rue de la plage",
+  "zone": "Monastir",
+  "expediteurId": 1,
+  "livreurId": 999
+}
+
+### 10. Suivi public, sans token -> 200
+GET http://localhost:8888/colis-service/api/colis/suivi/{{codeSuivi}}
+
+### 11. USER change le statut -> 403 (reserve a ADMIN)
+PUT http://localhost:8888/colis-service/api/colis/{{colisId}}/statut/EN_COURS
+Authorization: Bearer {{tokenUser}}
+
+### 12. ADMIN saute une etape (CREE -> LIVRE) -> 409
+PUT http://localhost:8888/colis-service/api/colis/{{colisId}}/statut/LIVRE
+Authorization: Bearer {{tokenAdmin}}
+
+### 13. ADMIN : le livreur part avec le colis -> 200 + email
+PUT http://localhost:8888/colis-service/api/colis/{{colisId}}/statut/EN_COURS
+Authorization: Bearer {{tokenAdmin}}
+
+### 14. ADMIN : colis livre -> 200 + email
+PUT http://localhost:8888/colis-service/api/colis/{{colisId}}/statut/LIVRE
+Authorization: Bearer {{tokenAdmin}}
+
+### 15. USER ajoute un livreur -> 403
+POST http://localhost:8888/livreur-service/api/livreurs
+Authorization: Bearer {{tokenUser}}
+Content-Type: application/json
+
+{ "nom": "Mansour", "prenom": "Amine", "telephone": "22777999", "zones": ["Tunis"] }
+
+### 16. ADMIN ajoute un livreur -> 201 (deuxieme fois -> 409)
+POST http://localhost:8888/livreur-service/api/livreurs
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "nom": "Mansour", "prenom": "Amine", "telephone": "22777999", "zones": ["Tunis"] }
